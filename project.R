@@ -40,3 +40,89 @@ n_before
 n_after
 
 write.csv(dd, "House_Price_Cleaned.csv", row.names = FALSE)
+# load libraries
+#install.packages("arules")
+#install.packages("arulesViz")
+library(arules)
+library(arulesViz)
+
+# read cleaned data
+data <- read.csv("C:/Users/3bwnees/Downloads/House_Price_Cleaned.csv")
+str(data)
+summary(data)
+
+# create new dataframe for categorical data
+house_cat <- data.frame(
+  Price = as.factor(ifelse(data$Price <= 360000, "Low",
+                           ifelse(data$Price <= 560000, "Medium", "High"))),
+  
+  Living_Area = as.factor(ifelse(data$Living_Area <= 1600, "Small",
+                                 ifelse(data$Living_Area <= 2300, "Medium", "Large"))),
+  
+  Land_Area = as.factor(ifelse(data$Land_Area <= 6000, "Small",
+                               ifelse(data$Land_Area <= 9500, "Medium", "Large"))),
+  
+  Year_Built = as.factor(ifelse(data$Year_Built <= 1960, "Old",
+                                ifelse(data$Year_Built <= 1990, "Mid_Age", "Modern"))),
+  
+  Bedrooms = as.factor(ifelse(data$Bedrooms <= 2, "Few_1_2",
+                              ifelse(data$Bedrooms == 3, "Three", "Many_4plus"))),
+  
+  Bathrooms = as.factor(ifelse(data$Bathrooms <= 1.5, "Basic",
+                               ifelse(data$Bathrooms <= 2.5, "Standard", "Luxury"))),
+  
+  Floors = as.factor(ifelse(data$Floors == 1, "Single_Floor", "Multi_Floor")),
+  
+  Condition = as.factor(ifelse(data$Condition <= 3, "Average",
+                               ifelse(data$Condition == 4, "Good", "Excellent")))
+)
+
+# check converted data
+str(house_cat)
+
+# convert dataframe to transactions
+trans <- as(house_cat, "transactions")
+summary(trans)
+
+# frequent itemsets (min support = 5%)
+freq_items <- apriori(trans,
+                      parameter = list(supp = 0.05, target = "frequent itemsets"))
+freq_items_sorted <- sort(freq_items, by = "support", decreasing = TRUE)
+inspect(head(freq_items_sorted, 15))
+
+# association rules (min support = 5%, min confidence = 60%)
+rules <- apriori(trans,
+                 parameter = list(supp = 0.05, conf = 0.60, minlen = 2))
+
+# sort rules by lift
+rules_sorted <- sort(rules, by = "lift", decreasing = TRUE)
+inspect(head(rules_sorted, 15))
+
+# rules specifically predicting price categories
+price_rules <- apriori(trans,
+                       parameter = list(supp = 0.05, conf = 0.60, minlen = 2),
+                       appearance = list(default = "lhs",
+                                         rhs = c("Price=Low", "Price=Medium", "Price=High")))
+
+price_rules_sorted <- sort(price_rules, by = "lift", decreasing = TRUE)
+inspect(head(price_rules_sorted, 15))
+
+# plots for apriori
+itemFrequencyPlot(trans, topN = 15, col = "skyblue",
+                  main = "Top 15 Frequent Property Characteristics",
+                  ylab = "Item Frequency (Support)")
+
+plot(rules_sorted, main = "Scatter Plot of Association Rules")
+
+plot(head(price_rules_sorted, 10), method = "graph",
+     main = "Top 10 Association Rules for House Price")
+
+# testing different support and confidence values
+rules_test1 <- apriori(trans, parameter = list(supp = 0.10, conf = 0.60, minlen = 2))
+rules_test2 <- apriori(trans, parameter = list(supp = 0.05, conf = 0.75, minlen = 2))
+rules_test3 <- apriori(trans, parameter = list(supp = 0.10, conf = 0.75, minlen = 2))
+
+print(paste("Rules (supp=0.05, conf=0.60):", length(rules)))
+print(paste("Rules (supp=0.10, conf=0.60):", length(rules_test1)))
+print(paste("Rules (supp=0.05, conf=0.75):", length(rules_test2)))
+print(paste("Rules (supp=0.10, conf=0.75):", length(rules_test3)))
