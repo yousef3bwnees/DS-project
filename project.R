@@ -52,17 +52,27 @@ str(data)
 summary(data)
 
 # create new dataframe for categorical data
-house_cat <- data.frame(
-  Price = as.factor(ifelse(data$Price <= 360000, "Low",
-                           ifelse(data$Price <= 560000, "Medium", "High"))),
+q_price =  quantile(data$Price,       probs = c(1/3, 2/3))
   
-  Living_Area = as.factor(ifelse(data$Living_Area <= 1600, "Small",
-                                 ifelse(data$Living_Area <= 2300, "Medium", "Large"))),
+  q_living = quantile(data$Living_Area, probs = c(1/3, 2/3))
   
-  Land_Area = as.factor(ifelse(data$Land_Area <= 6000, "Small",
-                               ifelse(data$Land_Area <= 9500, "Medium", "Large"))),
+  q_land = quantile(data$Land_Area,   probs = c(1/3, 2/3))
   
-  Year_Built = as.factor(ifelse(data$Year_Built <= 1960, "Old",
+  print(q_price)
+  print(q_living)
+  print(q_land)
+  
+  house_cat <- data.frame(
+    Price = as.factor(ifelse(data$Price <= q_price[1], "Low",
+                             ifelse(data$Price <= q_price[2], "Medium", "High"))),
+    
+    Living_Area = as.factor(ifelse(data$Living_Area <= q_living[1], "Small",
+                                   ifelse(data$Living_Area <= q_living[2], "Medium", "Large"))),
+    
+    Land_Area = as.factor(ifelse(data$Land_Area <= q_land[1], "Small",
+                                 ifelse(data$Land_Area <= q_land[2], "Medium", "Large"))),
+  
+     Year_Built = as.factor(ifelse(data$Year_Built <= 1960, "Old",
                                 ifelse(data$Year_Built <= 1990, "Mid_Age", "Modern"))),
   
   Bedrooms = as.factor(ifelse(data$Bedrooms <= 2, "Few_1_2",
@@ -107,6 +117,25 @@ price_rules <- apriori(trans,
 price_rules_sorted <- sort(price_rules, by = "lift", decreasing = TRUE)
 inspect(head(price_rules_sorted, 15))
 
+# rules that predict the price category
+price_rules <- apriori(trans,
+                       parameter = list(supp = 0.05, conf = 0.60, minlen = 2),
+                       appearance = list(default = "lhs",
+                                         rhs = c("Price=Low", "Price=Medium", "Price=High")))
+price_rules <- subset(price_rules, lift > 1.0)
+price_rules <- price_rules[!is.redundant(price_rules)]
+cat("Price rules:", length(price_rules), "\n")
+
+price_rules_sorted <- sort(price_rules, by = "lift", decreasing = TRUE)
+inspect(head(price_rules_sorted, 15))
+
+# top rules for each price category separately
+for (p in c("Price=Low", "Price=Medium", "Price=High")) {
+  r <- subset(price_rules, rhs %in% p)
+  cat("\n=== Top rules for", p, "(", length(r), "rules ) ===\n")
+  if (length(r) > 0) inspect(head(sort(r, by = "lift"), 5))
+}
+
 # plots for apriori
 itemFrequencyPlot(trans, topN = 15, col = "skyblue",
                   main = "Top 15 Frequent Property Characteristics",
@@ -126,3 +155,4 @@ print(paste("Rules (supp=0.05, conf=0.60):", length(rules)))
 print(paste("Rules (supp=0.10, conf=0.60):", length(rules_test1)))
 print(paste("Rules (supp=0.05, conf=0.75):", length(rules_test2)))
 print(paste("Rules (supp=0.10, conf=0.75):", length(rules_test3)))
+
