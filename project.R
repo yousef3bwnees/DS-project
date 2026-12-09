@@ -1,7 +1,7 @@
 #install.packages("dplyr")
 library(dplyr)
 # Read the data
-df <- read.csv("House_Price (1).csv", na.strings = c("NA", "NaN", "", " "))
+df <- read.csv("C:/Users/3bwnees/FCDS/Data Science/DS project_house price/House_Price (1).csv", na.strings = c("NA", "NaN", "", " "))
 dim(df)
 str(df)
 summary(df)
@@ -47,32 +47,32 @@ library(arules)
 library(arulesViz)
 
 # read cleaned data
-data <- read.csv("C:/Users/3bwnees/Downloads/House_Price_Cleaned.csv")
+data <- read.csv("C:\\Users\\3bwnees\\FCDS\\Data Science\\DS project_house price\\House_Price_Cleaned.csv")
 str(data)
 summary(data)
 
 # create new dataframe for categorical data
 q_price =  quantile(data$Price,       probs = c(1/3, 2/3))
+
+q_living = quantile(data$Living_Area, probs = c(1/3, 2/3))
+
+q_land = quantile(data$Land_Area,   probs = c(1/3, 2/3))
+
+print(q_price)
+print(q_living)
+print(q_land)
+
+house_cat <- data.frame(
+  Price = as.factor(ifelse(data$Price <= q_price[1], "Low",
+                           ifelse(data$Price <= q_price[2], "Medium", "High"))),
   
-  q_living = quantile(data$Living_Area, probs = c(1/3, 2/3))
+  Living_Area = as.factor(ifelse(data$Living_Area <= q_living[1], "Small",
+                                 ifelse(data$Living_Area <= q_living[2], "Medium", "Large"))),
   
-  q_land = quantile(data$Land_Area,   probs = c(1/3, 2/3))
+  Land_Area = as.factor(ifelse(data$Land_Area <= q_land[1], "Small",
+                               ifelse(data$Land_Area <= q_land[2], "Medium", "Large"))),
   
-  print(q_price)
-  print(q_living)
-  print(q_land)
-  
-  house_cat <- data.frame(
-    Price = as.factor(ifelse(data$Price <= q_price[1], "Low",
-                             ifelse(data$Price <= q_price[2], "Medium", "High"))),
-    
-    Living_Area = as.factor(ifelse(data$Living_Area <= q_living[1], "Small",
-                                   ifelse(data$Living_Area <= q_living[2], "Medium", "Large"))),
-    
-    Land_Area = as.factor(ifelse(data$Land_Area <= q_land[1], "Small",
-                                 ifelse(data$Land_Area <= q_land[2], "Medium", "Large"))),
-  
-     Year_Built = as.factor(ifelse(data$Year_Built <= 1960, "Old",
+  Year_Built = as.factor(ifelse(data$Year_Built <= 1960, "Old",
                                 ifelse(data$Year_Built <= 1990, "Mid_Age", "Modern"))),
   
   Bedrooms = as.factor(ifelse(data$Bedrooms <= 2, "Few_1_2",
@@ -155,4 +155,56 @@ print(paste("Rules (supp=0.05, conf=0.60):", length(rules)))
 print(paste("Rules (supp=0.10, conf=0.60):", length(rules_test1)))
 print(paste("Rules (supp=0.05, conf=0.75):", length(rules_test2)))
 print(paste("Rules (supp=0.10, conf=0.75):", length(rules_test3)))
+#install.packages("plyr")
+#install.packages("caret")
+#install.packages("lattice")
+#install.packages("ggplot2")install.packages("rpart")
+#install.packages("rpart.plot")
+library(rpart)
+library(rpart.plot)
+library(caret)
 
+data <- read.csv("C:/Users/3bwnees/FCDS/Data Science/DS project_house price/House_Price_Cleaned.csv",stringsAsFactors = FALSE)
+cuts <- quantile(data$Price,probs = c(0, 1/3, 2/3, 1), na.rm =TRUE)
+
+
+data$Price_Class <-cut(
+  data$Price,
+  breaks = cuts,
+  labels = c("Low","Medium","High"), include.lowest=TRUE)
+data$Price_Class<-factor(data$Price_Class,levels = c("Low","Medium","High"))
+vars_used <- c("Bedrooms","Bathrooms","Sqft_Living","Sqft_Lot","Floors","Condition","Yr_Built")
+vars_used <- intersect(vars_used,names(data))
+dt_df <- na.omit(data[, c(vars_used, "Price_Class")])
+
+
+dt_df <- na.omit(data[,c(vars_used,"Price_Class")])
+
+for(col in names(dt_df)){
+  if(is.character(dt_df[[col]])){
+    dt_df[[col]] <- as.factor(dt_df[[col]])
+  }
+}
+
+set.seed(123)
+idx<-createDataPartition(dt_df$Price_Class,p=0.8,list=FALSE)
+train_set <-dt_df[idx,]
+
+
+test_set <-dt_df[-idx,]
+
+
+tree_model<-rpart(Price_Class~.,
+                  data=train_set,
+                  method = "class",
+                  control = rpart.control(minsplit=20,cp = 0.01, maxdepth = 5))
+
+
+print(tree_model)
+printcp(tree_model)
+tree_model$variable.importance
+
+rpart.plot(tree_model, type=2 ,extra=104 ,fallen.leaves=TRUE ,main="Decision Tree -House Price Class")
+preds <- predict(tree_model,newdata =test_set,type ="class")
+conf_mat<-confusionMatrix(preds,test_set$Price_Class)
+print(conf_mat)
